@@ -1108,3 +1108,136 @@ export const INACTIVE_USER_REMINDER_EMAIL_TEMPLATE = `<!DOCTYPE html>
     </table>
 </body>
 </html>`;
+
+// ─── Add this function to lib/nodemailer/index.ts ────────────────────────────
+
+export const sendAlertEmail = async ({
+  email,
+  symbol,
+  company,
+  alertType,
+  threshold,
+  currentPrice,
+}: {
+  email: string;
+  symbol: string;
+  company: string;
+  alertType: "upper" | "lower";
+  threshold: number;
+  currentPrice: number;
+}): Promise<void> => {
+  const direction = alertType === "upper" ? "above" : "below";
+  const directionColor = alertType === "upper" ? "#10b981" : "#ef4444";
+  const subject = `🔔 ${symbol} is ${direction} $${threshold.toFixed(2)}`;
+
+  const html = ALERT_EMAIL_TEMPLATE.replace(/\{\{symbol\}\}/g, symbol)
+    .replace(/\{\{company\}\}/g, company)
+    .replace(/\{\{direction\}\}/g, direction)
+    .replace(/\{\{directionColor\}\}/g, directionColor)
+    .replace(/\{\{threshold\}\}/g, `$${threshold.toFixed(2)}`)
+    .replace(/\{\{currentPrice\}\}/g, `$${currentPrice.toFixed(2)}`);
+
+  await transporter.sendMail({
+    from: `"Signalist" <${process.env.NODEMAILER_EMAIL}>`,
+    to: email,
+    subject,
+    text: `${symbol} (${company}) is now ${direction} your alert threshold of $${threshold.toFixed(
+      2
+    )}. Current price: $${currentPrice.toFixed(2)}`,
+    html,
+  });
+};
+
+// ─── Add this template to lib/nodemailer/templates.ts ────────────────────────
+
+export const ALERT_EMAIL_TEMPLATE = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Price Alert</title>
+</head>
+<body style="margin:0;padding:0;background-color:#0f0f0f;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#0f0f0f;padding:40px 20px;">
+    <tr>
+      <td align="center">
+        <table width="600" cellpadding="0" cellspacing="0" style="background-color:#1a1a1a;border-radius:12px;border:1px solid #2a2a2a;overflow:hidden;max-width:600px;width:100%;">
+
+          <!-- Header -->
+          <tr>
+            <td style="padding:32px 40px 24px;border-bottom:1px solid #2a2a2a;">
+              <table width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td>
+                    <span style="font-size:22px;font-weight:700;color:#facc15;letter-spacing:-0.5px;">⚡ Signalist</span>
+                  </td>
+                  <td align="right">
+                    <span style="font-size:12px;color:#555;text-transform:uppercase;letter-spacing:1px;">Price Alert</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Alert body -->
+          <tr>
+            <td style="padding:32px 40px;">
+
+              <!-- Symbol badge -->
+              <div style="display:inline-block;background-color:#222;border:1px solid #333;border-radius:8px;padding:8px 16px;margin-bottom:24px;">
+                <span style="font-size:20px;font-weight:700;color:#f5f5f5;font-family:monospace;">{{symbol}}</span>
+                <span style="font-size:13px;color:#888;margin-left:8px;">{{company}}</span>
+              </div>
+
+              <p style="font-size:16px;color:#aaa;margin:0 0 24px 0;line-height:1.6;">
+                Your price alert has been triggered. <strong style="color:#f5f5f5;">{{symbol}}</strong> is now
+                <strong style="color:{{directionColor}};">{{direction}}</strong> your threshold.
+              </p>
+
+              <!-- Price comparison -->
+              <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#111;border-radius:10px;border:1px solid #2a2a2a;overflow:hidden;margin-bottom:28px;">
+                <tr>
+                  <td style="padding:20px 24px;border-right:1px solid #2a2a2a;" width="50%">
+                    <p style="margin:0 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#555;">Alert Threshold</p>
+                    <p style="margin:0;font-size:26px;font-weight:700;color:#facc15;font-family:monospace;">{{threshold}}</p>
+                  </td>
+                  <td style="padding:20px 24px;" width="50%">
+                    <p style="margin:0 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#555;">Current Price</p>
+                    <p style="margin:0;font-size:26px;font-weight:700;color:{{directionColor}};font-family:monospace;">{{currentPrice}}</p>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- CTA -->
+              <table cellpadding="0" cellspacing="0">
+                <tr>
+                  <td style="border-radius:8px;background-color:#facc15;">
+                    <a href="${process.env.BETTER_AUTH_URL}/stocks/{{symbol}}"
+                       style="display:inline-block;padding:12px 28px;font-size:14px;font-weight:600;color:#000;text-decoration:none;border-radius:8px;">
+                      View {{symbol}} →
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="padding:20px 40px;border-top:1px solid #2a2a2a;">
+              <p style="margin:0;font-size:12px;color:#444;line-height:1.6;">
+                You're receiving this because you set a price alert on Signalist.
+                Manage your alerts at <a href="${process.env.BETTER_AUTH_URL}/watchlist" style="color:#facc15;text-decoration:none;">signalist.app/watchlist</a>
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+`;

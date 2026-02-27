@@ -1,9 +1,10 @@
 "use client";
-import React, { useMemo, useState } from "react";
-
-// Minimal WatchlistButton implementation to satisfy page requirements.
-// This component focuses on UI contract only. It toggles local state and
-// calls onWatchlistChange if provided. Styling hooks match globals.css.
+import React, { useState, useTransition } from "react";
+import {
+  addToWatchlist,
+  removeFromWatchlist,
+} from "@/lib/actions/watchlist.actions";
+import { toast } from "sonner";
 
 const WatchlistButton = ({
   symbol,
@@ -14,25 +15,48 @@ const WatchlistButton = ({
   onWatchlistChange,
 }: WatchlistButtonProps) => {
   const [added, setAdded] = useState<boolean>(!!isInWatchlist);
-
-  const label = useMemo(() => {
-    if (type === "icon") return added ? "" : "";
-    return added ? "Remove from Watchlist" : "Add to Watchlist";
-  }, [added, type]);
+  const [isPending, startTransition] = useTransition();
 
   const handleClick = () => {
-    const next = !added;
-    setAdded(next);
-    onWatchlistChange?.(symbol, next);
+    startTransition(async () => {
+      if (added) {
+        const res = await removeFromWatchlist(symbol);
+        if (res.success) {
+          setAdded(false);
+          onWatchlistChange?.(symbol, false);
+          toast.success(`${symbol} removed from watchlist`);
+        } else {
+          toast.error(res.error ?? "Failed to remove");
+        }
+      } else {
+        const res = await addToWatchlist(symbol, company);
+        if (res.success) {
+          setAdded(true);
+          onWatchlistChange?.(symbol, true);
+          toast.success(`${symbol} added to watchlist`);
+        } else {
+          toast.error(res.error ?? "Failed to add");
+        }
+      }
+    });
   };
 
   if (type === "icon") {
     return (
       <button
-        title={added ? `Remove ${symbol} from watchlist` : `Add ${symbol} to watchlist`}
-        aria-label={added ? `Remove ${symbol} from watchlist` : `Add ${symbol} to watchlist`}
+        title={
+          added
+            ? `Remove ${symbol} from watchlist`
+            : `Add ${symbol} to watchlist`
+        }
+        aria-label={
+          added
+            ? `Remove ${symbol} from watchlist`
+            : `Add ${symbol} to watchlist`
+        }
         className={`watchlist-icon-btn ${added ? "watchlist-icon-added" : ""}`}
         onClick={handleClick}
+        disabled={isPending}
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -40,7 +64,9 @@ const WatchlistButton = ({
           fill={added ? "#FACC15" : "none"}
           stroke="#FACC15"
           strokeWidth="1.5"
-          className="watchlist-star"
+          className={`watchlist-star transition-opacity ${
+            isPending ? "opacity-40" : ""
+          }`}
         >
           <path
             strokeLinecap="round"
@@ -53,7 +79,13 @@ const WatchlistButton = ({
   }
 
   return (
-    <button className={`watchlist-btn ${added ? "watchlist-remove" : ""}`} onClick={handleClick}>
+    <button
+      className={`watchlist-btn ${added ? "watchlist-remove" : ""} ${
+        isPending ? "opacity-50 cursor-not-allowed" : ""
+      }`}
+      onClick={handleClick}
+      disabled={isPending}
+    >
       {showTrashIcon && added ? (
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -63,10 +95,20 @@ const WatchlistButton = ({
           stroke="currentColor"
           className="w-5 h-5 mr-2"
         >
-          <path strokeLinecap="round" strokeLinejoin="round" d="M6 7h12M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2m-7 4v6m4-6v6m4-6v6" />
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M6 7h12M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2m-7 4v6m4-6v6m4-6v6"
+          />
         </svg>
       ) : null}
-      <span>{label}</span>
+      <span>
+        {isPending
+          ? "..."
+          : added
+          ? "Remove from Watchlist"
+          : "Add to Watchlist"}
+      </span>
     </button>
   );
 };
